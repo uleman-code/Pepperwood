@@ -8,12 +8,13 @@ do not depend on or affect Dash elements.
 import logging
 import sys
 from datetime import datetime
-from functools import wraps
+from inspect import signature
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 from collections.abc import Callable
 from typing import Final, TypedDict
 from enum import StrEnum, auto
+import decorator
 
 import humanfriendly as hf
 
@@ -93,62 +94,63 @@ def _track_upload_id(upload_id: str | None) -> None:
         _lifecycle_upload_tracker(upload_id)
 
 
+@decorator.decorator
 def log_func[**P, R](fn: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
-    @wraps(fn)
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-        """Function entry and exit logger, capturing exceptions as well.
+    """Log callback entry and exit, capturing exceptions as well.
 
-        Very simplistic; no argument logging or execution timing.
-        Differs from the definition in helpers.py in that it logs PreventUpdate exceptions
-        as normal exits, rather than as exceptions.
-        """
+    This is a simple logger with no argument logging or execution timing.
+    Unlike the helper-module logger, it treats PreventUpdate as a normal exit.
+    """
+    context_value = ''
+    for arg in list(args) + list(kwargs.values()):
+        if isinstance(arg, Context):
+            context_value = asdict(arg)
+            context_value['files'] = [Path(f).name for f in context_value.get('files', [])]
+            del context_value['upload_id']
+            break
 
-        context_value = ''
-        for arg in list(args) + list(kwargs.values()):
-            if isinstance(arg, Context):
-                context_value = asdict(arg)
-                context_value['files'] = [Path(f).name for f in context_value.get('files', [])]
-                del context_value['upload_id']      # Keep it short; this never changes.
-                break
+    ee_logger.debug('>>> Enter.', extra={'fname': fn.__name__, 'context': context_value})
 
-        ee_logger.debug('>>> Enter.', extra={'fname': fn.__name__, 'context': context_value})
-
-        try:
-            out: R = fn(*args, **kwargs)
-        except PreventUpdate:  # Totally normal signal from a callback
-            ee_logger.debug('<<< Exit.', extra={'fname': fn.__name__})
-            raise
-        except Exception as ex:
-            ee_logger.debug('<<< Exception: %s', ex, exc_info=True, extra={'fname': fn.__name__})
-            raise
-
+    try:
+        out: R = fn(*args, **kwargs)
+    except PreventUpdate:
         ee_logger.debug('<<< Exit.', extra={'fname': fn.__name__})
-        return out
-    return wrapper
+        raise
+    except Exception as ex:
+        ee_logger.debug('<<< Exception: %s', ex, exc_info=True, extra={'fname': fn.__name__})
+        raise
 
+    ee_logger.debug('<<< Exit.', extra={'fname': fn.__name__})
+    return out
+
+
+@decorator.decorator
 def log_batch_func[**P, R](fn: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
-    @wraps(fn)
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-        """Function entry and exit logger for batch processing functions, capturing exceptions as well.
+    """Log batch callback entry and exit, capturing exceptions as well.
 
-        Very simplistic; no general argument logging or execution timing. Specifically logs the file
-        counter argument, which is always the first parameter and must be of type int.
-        """
+    This simple logger has no general argument logging or execution timing. It logs the first
+    callback argument as the file counter; that argument must be an integer and may be passed
+    positionally or by keyword.
+    """
+    fn_signature = signature(fn)
+    first_parameter_name = next(iter(fn_signature.parameters), None)
+    if first_parameter_name is None:
+        raise TypeError('log_batch_func requires a function with at least one parameter')
 
-        ee_logger.debug('>>> (%s) Enter.', args[0], extra={'fname': fn.__name__})
+    file_counter = fn_signature.bind(*args, **kwargs).arguments[first_parameter_name]
+    ee_logger.debug('>>> (%s) Enter.', file_counter, extra={'fname': fn.__name__})
 
-        try:
-            out: R = fn(*args, **kwargs)
-        except PreventUpdate:  # Totally normal signal from a callback
-            ee_logger.debug('<<< (%s) Exit.', args[0], extra={'fname': fn.__name__})
-            raise
-        except Exception as ex:
-            ee_logger.debug('<<< (%s) Exception: %s', args[0], ex, exc_info=True, extra={'fname': fn.__name__})
-            raise
+    try:
+        out: R = fn(*args, **kwargs)
+    except PreventUpdate:
+        ee_logger.debug('<<< (%s) Exit.', file_counter, extra={'fname': fn.__name__})
+        raise
+    except Exception as ex:
+        ee_logger.debug('<<< (%s) Exception: %s', file_counter, ex, exc_info=True, extra={'fname': fn.__name__})
+        raise
 
-        ee_logger.debug('<<< (%s) Exit.', args[0], extra={'fname': fn.__name__})
-        return out
-    return wrapper
+    ee_logger.debug('<<< (%s) Exit.', file_counter, extra={'fname': fn.__name__})
+    return out
 
 timestamp_column: str = cfg.config.metadata.timestamp_column
 seqno_column: str = cfg.config.metadata.sequence_number_column
