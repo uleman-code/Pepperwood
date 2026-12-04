@@ -22,7 +22,9 @@ reviews:
   path_instructions:
     - path: "**/*.py"
       instructions: |
-        Review the Python code for conformity with Ruff linter and formatter. Confirm that:
+        - Assume Ruff (E, F, I, UP, ANN) handles formatting, imports, and type annotations; do not comment on style or formatting.
+        - Focus on runtime bugs, unhandled exceptions, edge cases, and cross-platform compatibility (Windows and macOS).
+        Confirm that:
         - The docstrings are up-to-date with the implementations. Please highlight the outdated ones.
         - When an API in a module changes, ensure that all modules that depend on the changed module are updated accordingly.
         - When seeing a TODO comment, try to write code to complete the todo.
@@ -31,7 +33,11 @@ reviews:
         Assess the unit test code employing the Pytest testing framework. Confirm that:
         - The tests adhere to Pytest's established best practices.
         - Test descriptions are sufficiently detailed to clarify the purpose of each test.
-        - The tests cover all methods, classes, and errors.
+        - The tests cover all methods, classes, edge cases, and errors.
+        - Flag brittle mocks or tests that depend on local machine state.
+    - path: ".github/workflows/**"
+      instructions: |
+        - Check for security risks, missing permissions, and cross-platform runner issues.
   auto_review:
     enabled: true
     ignore_title_keywords:
