@@ -25,13 +25,7 @@ def normalize_config_key(key: str, parent_keys: list[str]) -> str:
     return '_'.join(key.lower().split())
 
 
-def to_upper(input: Any) -> str:
-    """Expect a string, or at least something that has a string representation; convert to uppercase."""
-
-    return str(input).upper()
-
-
-def prepare_logging_level(input: Any) -> int:
+def prepare_logging_level(input: str | int) -> int:
     """Accept a case-insensitive logging-level string or an integer between 0 and 50; return the (equivalent) integer.
 
     Strings should be from the familiar logging levels: DEBUG, INFO, WARNING, ERROR (NOTSET and CRITICAL also exist).
@@ -306,7 +300,7 @@ def logging_init() -> None:
     logger.info('Configuration file %s read. Configuration is:\n%s',
                 app_config.config_file.resolve(), config_print())
 
-def normalize_name(name: Any) -> str:
+def normalize_name(name: str | int | float) -> str:
     """Normalize a name (e.g., site ID or column name) by replacing spaces with underscores and converting to lowercase.
 
     Parameters:
