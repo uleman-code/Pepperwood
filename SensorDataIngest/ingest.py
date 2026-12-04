@@ -14,6 +14,9 @@ from dash_extensions.enrich import (
 )
 import dash_uploader_uppy5 as du
 
+import dash
+dash._dash_renderer._set_react_version("19.2.4")
+
 FLASK_LOGGER: Final = 'werkzeug'
 
 # Initialize the configuration module before importing any other modules from this project.

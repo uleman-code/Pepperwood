@@ -60,29 +60,37 @@ load_save = [
             ta='center',
         ),
         dmc.CardSection(
-            dmc.Group(
+            dmc.Stack(
                 children=[
-                    dmc.Tooltip(
-                        dmc.Button('Save', id='save-button', disabled=True),
-                        label='Save current data as an Excel file',
+                    dmc.Group(
+                        children=[
+                            dmc.Tooltip(
+                                dmc.Button('Save', id='save-button', disabled=True),
+                                label='Save current data as an Excel file',
+                            ),
+                            dcc.Upload(
+                                dmc.Tooltip(
+                                    dmc.Button('Append', id='append-button', disabled=True),
+                                    label='Select file(s) to append current data to',
+                                ),
+                                id='append-file',
+                                multiple=False,
+                                accept=','.join(excel_file_types),
+                                disabled=True,
+                                style_disabled={'opacity': 1},
+                            ),
+                        ],
+                        justify='center',
+                        gap='xs',
                     ),
-                    dcc.Upload(
+                    dmc.Group(
                         dmc.Tooltip(
-                            dmc.Button('Append', id='append-button', disabled=True),
-                            label='Select file(s) to append current data to',
+                            dmc.Button('Clear', id='clear-button', disabled=True, color='red'),
+                            label='Clear all data from memory',
                         ),
-                        id='append-file',
-                        multiple=False,
-                        accept=','.join(excel_file_types),
-                        disabled=True,
-                        style_disabled={'opacity': 1},
-                    ),
-                    dmc.Tooltip(
-                        dmc.Button('Clear', id='clear-button', disabled=True, color='red'),
-                        label='Clear all data from memory',
+                        justify='center',
                     ),
                 ],
-                justify='center',
                 gap='xs',
             ),
             withBorder=True,
@@ -115,32 +123,31 @@ load_save = [
     ]
 
 columns = [
-    dmc.ScrollArea(
-        dmc.CardSection(
-            id='inspect-data',
-            children=[
-                dmc.CheckboxGroup(
-                    id='select-columns',
-                    label='Select variables for plotting.',
-                    children=[
-                        dmc.Switch('Single plot', id='single-plot'),
-                        dmc.Space(h='sm'),
-                        dmc.Stack(
-                            id='data-columns',
-                            gap='xs',
-                        ),
-                    ],
-                    pt='lg',           # Without this the ScrollArea hides the top of the text???
-                ),
-            ],
-            display='none',
-            inheritPadding=True,
+    dmc.CardSection(
+        dmc.ScrollArea(
+            dmc.CheckboxGroup(
+                id='select-columns',
+                label='Select variables for plotting.',
+                children=[
+                    dmc.Switch('Single plot', id='single-plot'),
+                    dmc.Space(h='sm'),
+                    dmc.Stack(
+                        id='data-columns',
+                        gap='xs',
+                    ),
+                ],
+                pt='lg',           # Without this the ScrollArea hides the top of the text???
+            ),
+            scrollbars='y',                # May be too rigid in case of very long column names
         ),
-        scrollbars='y',                # May be too rigid in case of very long column names
+        id='inspect-data',
+        display='none',
+        inheritPadding=True,
+        px='md',
     ),
 ]
 
-navbar = dmc.Card(load_save + columns, withBorder=True, h='100dvh')
+navbar = dmc.Card(load_save + columns, withBorder=True, h='100dvh', padding='md')
 
 def make_file_info(
     n: int | None = None,
