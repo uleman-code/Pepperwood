@@ -8,11 +8,12 @@ do not depend on or affect Dash elements.
 import logging
 import sys
 from datetime import datetime
+from functools import wraps
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
-from typing import Any, Callable, Final
+from collections.abc import Callable
+from typing import Final, TypedDict
 from enum import StrEnum, auto
-import decorator
 
 import humanfriendly as hf
 
@@ -60,6 +61,20 @@ class Context:
     start_batch: bool = False
     batch_completed: bool = False
 
+
+class UploadedFileResponse(TypedDict):
+    status: int
+    filename: str
+
+
+class UploadedFile(TypedDict):
+    name: str
+    size: int
+    type: str
+    upload_id: str
+    response: UploadedFileResponse
+
+
 logger: logging.Logger = logging.getLogger(f'{cfg.program_name}.{__name__}')
 ee_logger: logging.Logger = logging.getLogger(f'{cfg.program_name}_ee.{__name__}')
 
@@ -78,58 +93,62 @@ def _track_upload_id(upload_id: str | None) -> None:
         _lifecycle_upload_tracker(upload_id)
 
 
-@decorator.decorator
-def log_func(fn: Callable, *args, **kwargs) -> Any:
-    """Function entry and exit logger, capturing exceptions as well.
+def log_func[**P, R](fn: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
+    @wraps(fn)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        """Function entry and exit logger, capturing exceptions as well.
 
-    Very simplistic; no argument logging or execution timing.
-    Differs from the definition in helpers.py in that it logs PreventUpdate exceptions
-    as normal exits, rather than as exceptions.
-    """
+        Very simplistic; no argument logging or execution timing.
+        Differs from the definition in helpers.py in that it logs PreventUpdate exceptions
+        as normal exits, rather than as exceptions.
+        """
 
-    context_value = ''
-    for arg in list(args) + list(kwargs.values()):
-        if isinstance(arg, Context):
-            context_value = asdict(arg)
-            context_value['files'] = [Path(f).name for f in context_value.get('files', [])]
-            del context_value['upload_id']      # Keep it short; this never changes.
-            break
+        context_value = ''
+        for arg in list(args) + list(kwargs.values()):
+            if isinstance(arg, Context):
+                context_value = asdict(arg)
+                context_value['files'] = [Path(f).name for f in context_value.get('files', [])]
+                del context_value['upload_id']      # Keep it short; this never changes.
+                break
 
-    ee_logger.debug('>>> Enter.', extra={'fname': fn.__name__, 'context': context_value})
+        ee_logger.debug('>>> Enter.', extra={'fname': fn.__name__, 'context': context_value})
 
-    try:
-        out = fn(*args, **kwargs)
-    except PreventUpdate:  # Totally normal signal from a callback
+        try:
+            out: R = fn(*args, **kwargs)
+        except PreventUpdate:  # Totally normal signal from a callback
+            ee_logger.debug('<<< Exit.', extra={'fname': fn.__name__})
+            raise
+        except Exception as ex:
+            ee_logger.debug('<<< Exception: %s', ex, exc_info=True, extra={'fname': fn.__name__})
+            raise
+
         ee_logger.debug('<<< Exit.', extra={'fname': fn.__name__})
-        raise
-    except Exception as ex:
-        ee_logger.debug('<<< Exception: %s', ex, exc_info=True, extra={'fname': fn.__name__})
-        raise
+        return out
+    return wrapper
 
-    ee_logger.debug('<<< Exit.', extra={'fname': fn.__name__})
-    return out
+def log_batch_func[**P, R](fn: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
+    @wraps(fn)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        """Function entry and exit logger for batch processing functions, capturing exceptions as well.
 
-@decorator.decorator
-def log_batch_func(fn: Callable, *args, **kwargs) -> Callable:
-    """Function entry and exit logger for batch processing functions, capturing exceptions as well.
+        Very simplistic; no general argument logging or execution timing. Specifically logs the file
+        counter argument, which is always the first parameter and must be of type int.
+        """
 
-    Very simplistic; no general argument logging or execution timing. Specifically logs the file
-    counter argument, which is always the first parameter and must be of type int.
-    """
+        ee_logger.debug('>>> (%s) Enter.', args[0], extra={'fname': fn.__name__})
 
-    ee_logger.debug('>>> (%s) Enter.', args[0], extra={'fname': fn.__name__})
+        try:
+            out: R = fn(*args, **kwargs)
+        except PreventUpdate:  # Totally normal signal from a callback
+            ee_logger.debug('<<< (%s) Exit.', args[0], extra={'fname': fn.__name__})
+            raise
+        except Exception as ex:
+            ee_logger.debug('<<< (%s) Exception: %s', args[0], ex, exc_info=True, extra={'fname': fn.__name__})
+            raise
 
-    try:
-        out = fn(*args, **kwargs)
-    except PreventUpdate:  # Totally normal signal from a callback
         ee_logger.debug('<<< (%s) Exit.', args[0], extra={'fname': fn.__name__})
-        raise
-    except Exception as ex:
-        ee_logger.debug('<<< (%s) Exception: %s', args[0], ex, exc_info=True, extra={'fname': fn.__name__})
-        raise
-
-    ee_logger.debug('<<< (%s) Exit.', args[0], extra={'fname': fn.__name__})
-    return out
+        return out
+    return wrapper
 
 timestamp_column: str = cfg.config.metadata.timestamp_column
 seqno_column: str = cfg.config.metadata.sequence_number_column
@@ -333,8 +352,10 @@ def clear(show_data: list[dmc.CardSection]) -> tuple:
     # TODO: Use failedFiles for error processing.
 )
 @log_func
-def files_uploaded(uploaded_files: list[dict[str, str | int | dict[str, str | int]]],
-                   show_data: list[dmc.CardSection]) -> dict[str, list[str] | bool]:
+def files_uploaded(uploaded_files: list[UploadedFile],
+                   show_data: list[dmc.CardSection]) -> tuple[
+                       Context, list[dmc.CardSection], list[dmc.CardSection]
+                   ]:
     """One or more files were selected and uploaded to the server.
     
     Parameters:
@@ -369,8 +390,8 @@ def files_uploaded(uploaded_files: list[dict[str, str | int | dict[str, str | in
     State('files-context', 'data'),
 )
 @log_func
-def start_append_batch(uploaded_files: list[dict[str, str | int | dict[str, str | int]]],
-                       context: Context) -> tuple[Context, list[list[str | None]]]:
+def start_append_batch(uploaded_files: list[UploadedFile],
+                       context: Context) -> tuple[Context, list[tuple[str, str | None]]]:
     """Match newly selected append files to the currently loaded files and start the append batch.
     
     Parameters:
@@ -453,7 +474,7 @@ def toggle_loaddata(context: Context) -> tuple:
     Input('files-context', 'data'),
 )
 @log_func
-def show_append_batch(context: Context) -> str:
+def show_append_batch(context: Context) -> str | type(no_update):
     """Toggle the display of the Append Batch element based on the current context.
 
     Parameters:
@@ -572,7 +593,7 @@ def draw_plots(showcols: list[str], single_plot: bool, frames: Frames | None) ->
     Input('files-context', 'data'),
 )
 @log_func
-def show_badge(context: Context) -> tuple:
+def show_badge(context: Context) -> str:
     """Respond to a Save action by showing a SAVED badge.
 
     Parameters:
@@ -650,7 +671,7 @@ def toggle_save_clear(context: Context) -> tuple:
     State('select-file', 'uploadedFiles'),
 )
 @log_func
-def show_file_info(context: Context, uploaded_files: list[dict[str, str | int | dict[str, str | int]]]):
+def show_file_info(context: Context, uploaded_files: list[UploadedFile]) -> tuple[str, str]:
     """If there's data in memory, show information (filename, file-attributes) about the file that was loaded.
 
     Parameters:
@@ -740,8 +761,12 @@ def _run_sanity_checks(frames: Frames, qa_range: list[str] | None = None) -> lis
 )
 @log_func
 def report_sanity_checks(
-    current_report: list[dmc.Text] | None, context: Context, frames: Frames
-) -> tuple[list[dmc.Text], dict, Serverside[dict]]:
+    current_report: list[dict[str, object]] | None, context: Context, frames: Frames
+) -> tuple[
+    list[dmc.Text],
+    Context | type(no_update),
+    Serverside[Frames] | type(no_update),
+]:
     """Perform sanity checks/QA on the data and report the results in a separate area of the app shell.
 
     If anything like data dropouts is found, record that in a separate DataFrame, which will become
@@ -814,13 +839,13 @@ def report_sanity_checks(
     return report, context, Serverside(frames, key='Frames')
 
 
-def _component_property(component: Any, property_name: str) -> Any:
+def _component_property(component: object, property_name: str) -> object:
     if isinstance(component, dict):
         return component.get('props', {}).get(property_name)
     return getattr(component, property_name, None)
 
 
-def _file_section_details(section: Any) -> tuple[str, str] | None:
+def _file_section_details(section: object) -> tuple[str, str] | None:
     group = _component_property(section, 'children')
     group_children = _component_property(group, 'children')
     if not isinstance(group_children, (list, tuple)) or len(group_children) < 2:
@@ -855,9 +880,9 @@ def _file_section_details(section: Any) -> tuple[str, str] | None:
     State('batch-file-sections', 'children'),
 )
 @log_func
-def setup_batch(context: Context, uploaded_files: list[dict[str, str | int | dict[str, str | int]]],
-                append_pairs: list[list[str]],
-                batch_file_sections: list[dmc.CardSection] | None,
+def setup_batch(context: Context, uploaded_files: list[UploadedFile],
+                append_pairs: list[list[str | None]],
+                batch_file_sections: list[dmc.CardSection | dict[str, object]] | None,
                ) -> tuple:
     """Set up for batch operation by starting the loop counter. Show a batch operation header.
 
@@ -996,7 +1021,7 @@ def next_in_batch(next_file: int) -> int:
 @log_batch_func
 def increment_file_counter(
     file_counter: int,
-    uploaded_files: list[dict[str, str | int | dict[str, str | int]]],
+    uploaded_files: list[UploadedFile],
 ) -> int:
     """Set the next value for the batch loop index (file counter). Stop at the end of the batch.
 
@@ -1048,7 +1073,7 @@ def _done_no_save(file_counter: int) -> None:
     # background=True,
 )
 @log_batch_func
-def process_batch(file_counter: int, context: Context, append_pairs: list[list[str]]) -> tuple:
+def process_batch(file_counter: int, context: Context, append_pairs: list[list[str | None]],) -> None:
     """Process one file in the batch, without user involvement.
 
     Read the file contents into DataFrames, perform sanity checks, and save the DataFrames to an Excel file.
@@ -1097,7 +1122,8 @@ def process_batch(file_counter: int, context: Context, append_pairs: list[list[s
 
     # If in Append mode, do the same with the base file and merge the two sets of DataFrames. Then run the sanity checks on the combined data.
     if is_matched_append:
-        base_file: str = append_pairs[file_counter][1]
+        base_file = append_pairs[file_counter][1]
+        assert base_file is not None
         try:
             base_frames = helpers.load_data(base_file)
             logger.debug('(%s) Base file data initialized.', file_counter)

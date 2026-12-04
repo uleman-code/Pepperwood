@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Final
 from urllib.parse import unquote
 
-from flask import abort, send_file
+from flask import Response, abort, send_file
 from sensor_data_ingest import config as cfg
 from dash_extensions.enrich import (
     DashProxy,
@@ -53,12 +53,12 @@ def untrack_upload_id(upload_id: str | None) -> None:
         ACTIVE_UPLOAD_IDS.discard(str(upload_id))
 
 
-def shutdown_cleanup():
+def shutdown_cleanup() -> None:
     """Perform any cleanup tasks before the application shuts down."""
     logging.info('Shutting down %s application.', app_name)
 
     for upload_id in sorted(ACTIVE_UPLOAD_IDS):
-        upload_root = file_cache / upload_id
+        upload_root: Path = file_cache / upload_id
         if upload_root.exists():
             logging.info('Removing upload cache directory %s.', upload_root)
             shutil.rmtree(upload_root, ignore_errors=True)
@@ -73,10 +73,10 @@ if not _SHUTDOWN_CLEANUP_REGISTERED:
     _SHUTDOWN_CLEANUP_REGISTERED = True
 
 @server.route('/download/<upload_id>/<path:filename>', methods=['GET'])
-def serve_download(upload_id: str, filename: str):
+def serve_download(upload_id: str, filename: str) -> Response:
     """Serve a previously generated Excel export directly to the user's browser."""
 
-    download_root = (file_cache / unquote(upload_id) / 'download').resolve()
+    download_root: Path = (file_cache / unquote(upload_id) / 'download').resolve()
     if download_root.parent.parent != file_cache.resolve():
         abort(404)
 
@@ -84,7 +84,7 @@ def serve_download(upload_id: str, filename: str):
     if download_root not in storage_path.parents or not storage_path.is_file():
         abort(404)
 
-    response = send_file(
+    response: Response = send_file(
         storage_path,
         mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         as_attachment=True,

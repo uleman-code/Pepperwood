@@ -6,10 +6,9 @@ import io
 import logging
 import shutil
 
-import decorator
-
 from pathlib import Path
-from typing import Any, Callable
+from functools import wraps
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from urllib.parse import quote
 
@@ -59,32 +58,32 @@ class TimestampColumnNotFoundError(StandardColumnNotFoundError):
 
 ee_logger: logging.Logger = logging.getLogger(f'{cfg.program_name}_ee.{__name__}')
 
-@decorator.decorator
-def log_func(fn: Callable, *args, **kwargs) -> Any:
-    """Function entry and exit logger, capturing exceptions as well.
+def log_func[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
+    @wraps(fn)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        """Function entry and exit logger, capturing exceptions as well.
 
-    Very simplistic wrapper; no argument logging or execution timing.
+        Very simplistic wrapper; no argument logging or execution timing.
 
-    Parameters:
-        fn      The function to be wrapped
-        args    Positional arguments to be passed into the function
-        kwargs  Keyword argments to be passed into the function
+        Parameters:
+            fn      The function to be wrapped
+            args    Positional arguments to be passed into the function
+            kwargs  Keyword argments to be passed into the function
 
-    Returns:
-        The wrapped function's result
-    """
+        Returns:
+            The wrapped function's result
+        """
+        ee_logger.debug('>>> Enter.', extra={'fname': fn.__name__})
 
-    ee_logger.debug('>>> Enter.', extra={'fname': fn.__name__})
+        try:
+            out: R = fn(*args, **kwargs)
+        except Exception as ex:
+            ee_logger.debug('<<< Exception: %s', ex, exc_info=True, extra={'fname': fn.__name__})
+            raise
 
-    try:
-        out = fn(*args, **kwargs)
-    except Exception as ex:
-        ee_logger.debug('<<< Exception: %s', ex, exc_info=True, extra={'fname': fn.__name__})
-        raise
-
-    ee_logger.debug('<<< Exit.', extra={'fname': fn.__name__})
-    return out
-
+        ee_logger.debug('<<< Exit.', extra={'fname': fn.__name__})
+        return out
+    return wrapper
 
 # Configuration-derived variables for brevity
 file_cache: Path = Path(cfg.config.application.file_cache_root)
@@ -174,7 +173,7 @@ def load_data(filename: str, contents: str | None = None) -> Frames:
                 # Assume that the user uploaded a raw-data CSV file
                 logger.info('Reading CSV data file. Expect additional info in the first four rows.')
                 if contents is None:
-                    with open(filename, 'rt', encoding='utf-8') as file:
+                    with open(filename, encoding='utf-8') as file:
                         buffer: io.StringIO = io.StringIO(file.read())
                 else:
                     buffer: io.StringIO = io.StringIO(b64decoded.decode('utf-8'))
@@ -836,7 +835,7 @@ def _report_duplicates(df: pd.DataFrame, sampling_interval: pd.Timedelta) -> pd.
     if (len(nunique) and max(nunique) > 1):
         logger.warning('Duplicate timestamps found. Do not save.')
         raise DuplicateTimestampError(
-            f'Repeated timestamp found at {", ".join(list((ts_repeat.astype(str))))}. Do not save to Excel.'
+            f'Repeated timestamp found at {", ".join(ts_repeat.astype(str))}. Do not save to Excel.'
         )
     else:
         if len(ts_repeat):

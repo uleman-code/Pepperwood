@@ -23,11 +23,16 @@ dependencies = [
 
 [tool.ruff]
 line-length = 100
+target-version = "py314"
 
 [tool.ruff.lint]
 # extend-select = ["ALL"]
 pydocstyle.convention = "google"
 flake8-quotes.inline-quotes = "single"
+extend-select = [
+    "UP",   # pyupgrade
+    "ANN"   # flake8-annotations
+]
 [tool.ruff.format]
 quote-style = "single"
 

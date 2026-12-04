@@ -1,7 +1,6 @@
 """Dynamic Dash layout: app shell with header, navigation bar, and main area."""
 
 import dataclasses
-from typing import Any
 
 import dash_mantine_components as dmc
 from dash_extensions.enrich import (
@@ -22,7 +21,7 @@ from . import config as cfg
 # TODO: Possible defect?
 class SafeDataclassTransform(DataclassTransform):
     """Deal with dataclasses that are not JSON-serialized because they're stored server-side."""
-    def _try_load(self, data: Any, ann=None) -> Any:
+    def _try_load(self, data: object, ann: object | None = None) -> object:
         if dataclasses.is_dataclass(data) and not isinstance(data, type):
             return data
         return super()._try_load(data, ann)
