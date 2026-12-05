@@ -30,16 +30,24 @@ reviews:
         - When seeing a TODO comment, try to write code to complete the todo.
  
         # Plotly Dash & dash-extensions rules
-        - Flag global mutable state modified inside callbacks (Dash requires stateless callbacks; state must live in `dcc.Store` with `Serverside()` or server-side caches).
-        - When using `dash-extensions` transforms (`ServersideOutputTransform`, `Trigger`, etc.), ensure `@callback` / `Output` / `Input` / `State` are imported from `dash_extensions.enrich` rather than `dash` (mixing standard `dash.callback` bypasses transforms and breaks `Serverside()` returns).
-        - Raw DataFrames and complex objects are valid when wrapped in `Serverside(...)` for a `dcc.Store` output; only flag non-JSON-serializable returns on standard client-side `Output` targets.
-        - Verify callbacks handle `None` or empty initial inputs on page load, and use `dash.no_update` or `PreventUpdate` appropriately instead of crashing.
-        - Flag slow I/O, heavy database queries, or un-cached data transformations inside frequently triggered callbacks without caching (`memoize=True`) or `background=True`.
+        - Flag global mutable state modified inside callbacks (Dash requires stateless callbacks; state must live in `dcc.Store`
+          with `Serverside()` or server-side caches).
+        - When using `dash-extensions` transforms (`ServersideOutputTransform`, `Trigger`, etc.), ensure `@callback` / `Output` 
+          / `Input` / `State` are imported from `dash_extensions.enrich` rather than `dash` (mixing standard `dash.callback` 
+          bypasses transforms and breaks `Serverside()` returns).
+        - Raw DataFrames and complex objects are valid when wrapped in `Serverside(...)` for a `dcc.Store` output; only flag 
+          non-JSON-serializable returns on standard client-side `Output` targets.
+        - Verify callbacks handle `None` or empty initial inputs on page load, and use `dash.no_update` or `PreventUpdate` 
+          appropriately instead of crashing.
+        - Flag slow I/O, heavy database queries, or un-cached data transformations inside frequently triggered callbacks without 
+          caching (`memoize=True`) or `background=True`.
 
         # Dash Mantine Components (DMC 3.0.0) rules
         - Target DMC 3.0.0 (Mantine v9, Dash >= 4.5, React 19); do not suggest legacy DMC v0.12 or v1/v2 patterns.
-        - Ensure the app sets React 19 (`dash._dash_renderer._set_react_version("19.2.4")` or `REACT_VERSION` env var) and wraps the layout in `dmc.MantineProvider`.
-        - Flag DMC v2-to-v3 breaking changes if introduced: `Grid` uses `gap` instead of `gutter`, `TypographyStylesProvider` is renamed to `Typography`, and `Collapse` uses `expanded` instead of `in`.
+        - Ensure the app sets React 19 (`dash._dash_renderer._set_react_version("19.2.4")` or `REACT_VERSION` env var) and wraps 
+          the layout in `dmc.MantineProvider`.
+        - Flag DMC v2-to-v3 breaking changes if introduced: `Grid` uses `gap` instead of `gutter`, `TypographyStylesProvider` is 
+          renamed to `Typography`, and `Collapse` continues to use `opened`; only its internal Mantine property changed.
     - path: "assets/**"
       instructions: |
         - Check custom CSS and client-side JavaScript files for conflicts with Mantine CSS variables or Dash's loading/renderer classes.
@@ -50,7 +58,8 @@ reviews:
         - Test descriptions are sufficiently detailed to clarify the purpose of each test.
         - The tests cover all methods, classes, edge cases, and errors.
         - Flag brittle mocks or tests that depend on local machine state.
-        - Ensure pytest tests cover callback logic directly as pure functions where possible, including `None` inputs and `PreventUpdate` edge cases.
+        - Ensure pytest tests cover callback logic directly as pure functions where possible, including `None` inputs and `PreventUpdate`
+          edge cases.
         - Flag brittle browser/Dash Duo tests or tests that depend on local machine state.
     - path: ".github/workflows/**"
       instructions: |
