@@ -1,17 +1,27 @@
 name: Trigger CodeRabbit Review
 
 on:
-  pull_request_target:
-    types: [opened, ready_for_review]
+  pull_request:
+    types: [opened, ready_for_review, synchronize]
 
 permissions:
   pull-requests: write
+
+# Cancels any queued trigger on the same PR if you push again within a few seconds
+concurrency:
+  group: coderabbit-trigger-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   trigger-review:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
+      # Brief pause lets rapid back-to-back pushes settle before commenting
+      - name: Debounce rapid pushes
+        if: github.event.action == 'synchronize'
+        run: sleep 10
+
       - name: Comment @coderabbitai review
         uses: actions/github-script@v7
         with:
