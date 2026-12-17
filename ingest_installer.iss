@@ -31,9 +31,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 ; Remove the following line to run in administrative install mode (install for all users).
 PrivilegesRequired=lowest
-OutputDir=C:\Users\ruleman\Documents\GitHub\Pepperwood
+OutputDir=.
 OutputBaseFilename=ingest_installer
-SetupIconFile=C:\Users\ruleman\Documents\GitHub\Pepperwood\SensorDataIngest\ingest.ico
+SetupIconFile=SensorDataIngest\ingest.ico
 SolidCompression=yes
 WizardStyle=modern
 
@@ -44,10 +44,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "C:\Users\ruleman\Documents\GitHub\Pepperwood\SensorDataIngest\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\Users\ruleman\Documents\GitHub\Pepperwood\SensorDataIngest\ingest.toml"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\Users\ruleman\Documents\GitHub\Pepperwood\SensorDataIngest\column_metadata.csv"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\Users\ruleman\Documents\GitHub\Pepperwood\SensorDataIngest\site_metadata.csv"; DestDir: "{app}"; Flags: ignoreversion
+Source: "SensorDataIngest\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "SensorDataIngest\ingest.toml"; DestDir: "{app}"; Flags: ignoreversion
+Source: "SensorDataIngest\column_metadata.csv"; DestDir: "{app}"; Flags: ignoreversion
+Source: "SensorDataIngest\site_metadata.csv"; DestDir: "{app}"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]
