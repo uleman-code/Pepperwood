@@ -1,6 +1,3 @@
-Write-Output "Making sure pyinstaller is up to date:"
-Write-Output "  uv lock --upgrade-package pyinstaller"
-uv lock --upgrade-package pyinstaller
 Write-Output "Using pyinstaller to build the distribution:"
 Write-Output "  uv run pyinstaller ingest.spec"
 uv run pyinstaller --clean .\ingest.spec 2>&1 | Tee-Object -FilePath logs\pyinstaller.log
