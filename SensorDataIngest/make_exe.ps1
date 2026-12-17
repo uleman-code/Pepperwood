@@ -1,5 +1,9 @@
 $ErrorActionPreference = "Stop"
 
+# Verify required external tools exist before starting the build
+Get-Command uv -ErrorAction Stop | Out-Null
+Get-Command ISCC.exe -ErrorAction Stop | Out-Null
+
 New-Item -ItemType Directory -Force -Path logs | Out-Null
 
 if (-not $env:CI) {
