@@ -690,7 +690,10 @@ def show_file_info(context: Context, uploaded_files: list[UploadedFile]) -> tupl
     # Make sure there's only one file and we're not appending.
     match len(files):
         case 1:
-            if context.unsaved and context.qa_status != QA_Status.APPEND_READY:
+            if context.unsaved and context.qa_status not in (
+                QA_Status.APPEND_READY,
+                QA_Status.APPEND_COMPLETE,
+            ):
                 name: str = uploaded_files[0]['name']
                 info: str = f'Size: {hf.format_size(uploaded_files[0]["size"])}'
                 logger.debug('Data in memory; show file information.')

@@ -165,6 +165,21 @@ def test_report_sanity_checks_skips_saved_data(
         report_sanity_checks(None, Context(files=['file.dat'], unsaved=False), frames)
 
 
+@pt.mark.parametrize(
+    'qa_status',
+    ['append_ready', 'append_complete'],
+)
+def test_show_file_info_preserves_append_filename(qa_status: str) -> None:
+    from dash.exceptions import PreventUpdate
+
+    from ..sensor_data_ingest.callbacks import Context, QA_Status, show_file_info
+
+    context = Context(files=['new.dat'], unsaved=True, qa_status=QA_Status(qa_status))
+
+    with pt.raises(PreventUpdate):
+        show_file_info(context, [{'name': 'new.dat', 'size': 1024}])
+
+
 def test_save_file_shows_badge_with_successful_save(
     monkeypatch: pt.MonkeyPatch,
 ) -> None:
