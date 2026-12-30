@@ -674,7 +674,7 @@ def toggle_save_clear(context: Context) -> tuple:
 )
 @log_func
 def show_file_info(context: Context, uploaded_files: list[UploadedFile]) -> tuple[str, str]:
-    """If there's data in memory, show information (filename, file-attributes) about the file that was loaded.
+    """If there's unsaved data in memory and we're not in append mode, show information about the file that was loaded.
 
     Parameters:
         context   File paths and (un)saved status
