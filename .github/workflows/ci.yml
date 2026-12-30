@@ -15,8 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Tests both your dev OS and your release OS simultaneously
-        os: [macos-latest, windows-latest]
+        # In principle, test both your dev OS (MacOS) and your release OS (Windows) simultaneously.
+        # But it usually takes too long to spin up a MacOS server, so just do Windows for now.
+        os: [windows-latest]
 
     steps:
       - name: Check out repository
