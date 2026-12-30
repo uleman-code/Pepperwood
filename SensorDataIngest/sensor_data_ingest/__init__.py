@@ -8,5 +8,6 @@ Modules:
                     environment, called by callbacks
 """
 
-__version__: str       = '1.0.0'        # TODO: Need a proper versioning setup
-__all__:     list[str] = ['config', 'layout', 'callbacks', 'helpers']
+from ._version import __version__
+
+__all__: list[str] = ['config', 'layout', 'callbacks', 'helpers', '__version__']

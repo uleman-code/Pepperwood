@@ -1,5 +1,6 @@
 """Main module for the SensorDataIngest application for Pepperwood."""
 
+import argparse
 import atexit
 import logging
 import shutil
@@ -8,6 +9,7 @@ from typing import Final
 from urllib.parse import unquote
 
 from flask import Response, abort, send_file
+from sensor_data_ingest import __version__
 from sensor_data_ingest import config as cfg
 from dash_extensions.enrich import (
     DashProxy,
@@ -18,6 +20,24 @@ import dash
 dash._dash_renderer._set_react_version("19.2.4")
 
 FLASK_LOGGER: Final = 'werkzeug'
+
+
+def parse_args() -> None:
+    """Parse command-line arguments before initializing the application."""
+    parser = argparse.ArgumentParser(
+        prog='Ingest',
+        description='Sensor Data Ingest',
+    )
+    parser.add_argument(
+        '--version',
+        action='version',
+        version=f'%(prog)s {__version__}',
+    )
+    parser.parse_args()
+
+
+if __name__ == '__main__':
+    parse_args()
 
 # Initialize the configuration module before importing any other modules from this project.
 app_name = Path(__file__).stem

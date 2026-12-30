@@ -169,7 +169,6 @@ class MetadataCfg(BaseModel):
 class Config(BaseModel):
     """Combination of all settings/configuration models. None values are only allowed for placeholder initialization, not in an actual config file."""
 
-    config_version: str | None = None
     application: ApplicationCfg | None = None
     input: InputCfg | None = None
     output: OutputCfg | None = None

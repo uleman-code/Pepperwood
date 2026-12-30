@@ -25,6 +25,17 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-extras --dev
 
+      - name: Inject release version from tag
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v.+$') {
+            throw "Expected a release tag starting with 'v', got '$tag'."
+          }
+          $version = $tag.Substring(1)
+          $versionFile = 'SensorDataIngest/sensor_data_ingest/_version.py'
+          Set-Content -LiteralPath $versionFile -Value "__version__: str = '$version'" -Encoding utf8
+
       - name: Run tests
         run: uv run pytest
 

@@ -1,5 +1,3 @@
-config_version = "0.6"
-
 [application]
 site_metadata_file = "site_metadata.csv"
 column_metadata_file = "column_metadata.csv"
